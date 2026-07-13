@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+    <meta charset="UTF-8">
+    <title>3D Car Game</title>
+    <style>
+        body { margin: 0; overflow: hidden; }
+        canvas { display: block; }
+        #info { position: absolute; top: 10px; width: 100%; text-align: center; color: white; font-family: sans-serif; font-size: 20px; z-index: 100; }
+    </style>
+</head>
+<body>
+    <div id="info">تحرك باستخدام الأسهم أو WASD</div>
+    
+    <!-- استدعاء مكتبة Three.js -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    
+    <script>
+        // 1. إعداد المشهد والكاميرا
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x87ceeb); // لون السماء
+
+        const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        document.body.appendChild(renderer.domElement);
+
+        // 2. الإضاءة
+        const light = new THREE.DirectionalLight(0xffffff, 1);
+        light.position.set(10, 20, 15);
+        scene.add(light);
+        scene.add(new THREE.AmbientLight(0x404040));
+
+        // 3. الأرضية (المضمار)
+        const groundGeo = new THREE.PlaneGeometry(1000, 1000);
+        const groundMat = new THREE.MeshLambertMaterial({ color: 0x333333 }); // لون أسفلت
+        const ground = new THREE.Mesh(groundGeo, groundMat);
+        ground.rotation.x = -Math.PI / 2;
+        scene.add(ground);
+
+        // خطوط بيضاء على الطريق كمثال للمضمار
+        const grid = new THREE.GridHelper(1000, 100, 0xffffff, 0x555555);
+        grid.position.y = 0.01;
+        scene.add(grid);
+
+        // 4. تصميم العربية (مجسم بسيط)
+        const carGroup = new THREE.Group();
+        
+        // جسم العربية
+        const bodyGeo = new THREE.BoxGeometry(2, 1, 4);
+        const bodyMat = new THREE.MeshLambertMaterial({ color: 0xff0000 }); // أحمر
+        const carBody = new THREE.Mesh(bodyGeo, bodyMat);
+        carBody.position.y = 0.6;
+        carGroup.add(carBody);
+
+        // العجلات
+        const wheelGeo = new THREE.CylinderGeometry(0.4, 0.4, 0.4, 16);
+        const wheelMat = new THREE.MeshLambertMaterial({ color: 0x111111 });
+        
+        const wheels = [];
+        const wheelPositions = [
+            [-1.1, 0.4, 1.2],  // أمامي شمال
+            [1.1, 0.4, 1.2],   // أمامي يمين
+            [-1.1, 0.4, -1.2], // خلفي شمال
+            [1.1, 0.4, -1.2]   // خلفي يمين
+        ];
+
+        wheelPositions.forEach(pos => {
+            const wheel = new THREE.Mesh(wheelGeo, wheelMat);
+            wheel.rotation.z = Math.PI / 2;
+            wheel.position.set(pos[0], pos[1], pos[2]);
+            carGroup.add(wheel);
+            wheels.push(wheel);
+        });
+
+        scene.add(carGroup);
+
+        // 5. التحكم والحركة
+        const keys = { w: false, a: false, s: false, d: false, ArrowUp: false, ArrowDown: false, ArrowLeft: false, ArrowRight: false };
+        window.addEventListener('keydown', (e) => { if(e.key in keys) keys[e.key] = true; });
+        window.addEventListener('keyup', (e) => { if(e.key in keys) keys[e.key] = false; });
+
+        let speed = 0;
+        const maxSpeed = 0.6;
+        const acceleration = 0.015;
+        const friction = 0.01;
+        let angle = 0;
+
+        // 6. تشغيل اللعبة وتحديث الإطارات
+        function animate() {
+            requestAnimationFrame(animate);
+
+            // الحركة للأمام والخلف
+            if (keys.w || keys.ArrowUp) {
+                if (speed < maxSpeed) speed += acceleration;
+            } else if (keys.s || keys.ArrowDown) {
+                if (speed > -maxSpeed / 2) speed -= acceleration;
+            } else {
+                // احتكاك لتخفيف السرعة عند ترك الأزرار
+                if (speed > 0) speed -= friction;
+                if (speed < 0) speed += friction;
+                if (Math.abs(speed) < friction) speed = 0;
+            }
+
+            // التوجيه (يمين وشمال)
+            if (keys.a || keys.ArrowLeft) {
+                angle += 0.04 * (speed >= 0 ? 1 : -1);
+            }
+            if (keys.d || keys.ArrowRight) {
+                angle -= 0.04 * (speed >= 0 ? 1 : -1);
+            }
+
+            // تحديث مكان العربية بناءً على الزاوية والسرعة
+            carGroup.rotation.y = angle;
+            carGroup.position.x += Math.sin(angle) * speed;
+            carGroup.position.z += Math.cos(angle) * speed;
+
+            // تدوير العجلات أثناء الحركة
+            wheels.forEach(wheel => {
+                wheel.rotation.x += speed / 0.4;
+            });
+
+            // الكاميرا تلحق العربية من الخلف
+            camera.position.x = carGroup.position.x - Math.sin(angle) * 12;
+            camera.position.z = carGroup.position.z - Math.cos(angle) * 12;
+            camera.position.y = carGroup.position.y + 6;
+            camera.lookAt(carGroup.position);
+
+            renderer.render(scene, camera);
+        }
+        animate();
+
+        // ضبط الشاشة عند تغيير الحجم
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+    </script>
+</body>
+</html>
